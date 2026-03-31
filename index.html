@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Кроссворд</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@700&display=swap" rel="stylesheet">
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+
+body{
+font-family:'Comic Neue', cursive;
+background:url('https://i.postimg.cc/g0SMMxgR/task-01kn2r6ct1e6t98skzr06hk1ra-1774987746-img-1.webp') no-repeat center/cover;
+min-height:100vh;
+display:flex;
+flex-direction:column;
+align-items:center;
+}
+
+h1{
+color:white;
+margin:20px;
+text-shadow:2px 2px 6px black;
+}
+
+.crossword-container{
+width:100vw;
+height:80vh;
+display:flex;
+justify-content:center;
+align-items:center;
+}
+
+.crossword-grid{
+display:grid;
+grid-template-columns:repeat(15,5vw);
+grid-auto-rows:5vw;
+}
+
+.cell{
+display:flex;
+align-items:center;
+justify-content:center;
+font-weight:bold;
+font-size:2vw;
+
+background:linear-gradient(145deg,#ffe066,#ffb703);
+border:2px solid #d49a00;
+border-radius:12px;
+
+box-shadow:
+inset 0 3px 0 #fff3b0,
+inset 0 -3px 0 #cc8a00,
+0 6px 12px rgba(0,0,0,0.25);
+
+position:relative;
+transition:.2s;
+overflow:hidden;
+}
+
+.cell.active{
+cursor:pointer;
+transform:scale(1.05);
+}
+
+.cell.flash::after{
+content:"";
+position:absolute;
+inset:0;
+background:radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0) 70%);
+animation:flash 0.4s ease;
+}
+
+@keyframes flash{
+0%{opacity:1;transform:scale(0.5)}
+100%{opacity:0;transform:scale(1.5)}
+}
+
+.cell.correct{
+background:linear-gradient(145deg,#6ee7b7,#22c55e);
+border-color:#15803d;
+color:white;
+}
+
+.cell.wrong{
+background:linear-gradient(145deg,#ff8a8a,#ff3b3b);
+border-color:#b91c1c;
+color:white;
+}
+
+.cell-number{
+position:absolute;
+font-size:14px;
+left:4px;
+top:2px;
+font-weight:bold;
+color:#333;
+}
+
+/* MODAL */
+.modal-overlay{
+display:none;
+position:fixed;
+inset:0;
+background:rgba(0,0,0,.8);
+justify-content:center;
+align-items:center;
+}
+
+.modal-overlay.active{display:flex}
+
+.modal{
+background:white;
+padding:30px;
+border-radius:20px;
+width:900px;
+max-width:95%;
+}
+
+.modal-layout{
+display:flex;
+gap:25px;
+}
+
+.modal img{
+width:400px;
+height:280px;
+object-fit:cover;
+border-radius:12px;
+}
+
+.modal-right{
+flex:1;
+display:flex;
+flex-direction:column;
+}
+
+.question{
+font-size:20px;
+margin-bottom:15px;
+}
+
+.answer-input{
+padding:12px;
+font-size:18px;
+border:2px solid #ffd500;
+border-radius:10px;
+margin-bottom:15px;
+}
+
+.options{
+display:grid;
+grid-template-columns:repeat(2,1fr);
+gap:10px;
+}
+
+.option{
+padding:12px;
+border-radius:12px;
+background:#f5f5f5;
+cursor:pointer;
+text-align:center;
+font-weight:bold;
+transition:.2s;
+}
+
+.option:hover{
+background:#ffd500;
+transform:scale(1.05);
+}
+
+.option.selected{
+background:#ffd500;
+border:2px solid black;
+}
+
+.submit-btn{
+margin-top:15px;
+padding:12px;
+background:#ffd500;
+border:none;
+border-radius:10px;
+cursor:pointer;
+font-weight:bold;
+}
+
+/* 🎉 FINISH */
+.finish{
+position:fixed;
+right:-300px;
+bottom:20px;
+transition:1s;
+text-align:center;
+pointer-events:none;
+}
+
+.finish.show{
+right:20px;
+}
+
+.finish img{
+width:400px; /* увеличен */
+}
+
+.finish-text{
+font-size:28px;
+color:white;
+text-shadow:2px 2px 8px black;
+margin-bottom:10px;
+animation:pop 0.5s;
+}
+
+@keyframes pop{
+0%{transform:scale(0)}
+100%{transform:scale(1)}
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>Prepositions Crossword</h1>
+
+<div class="crossword-container">
+<div id="grid" class="crossword-grid"></div>
+</div>
+
+<div class="modal-overlay" id="modal">
+<div class="modal">
+
+<div class="modal-layout">
+<img id="modalImage">
+
+<div class="modal-right">
+<div id="question" class="question"></div>
+
+<input id="answerInput" class="answer-input">
+
+<div id="options" class="options"></div>
+
+<button class="submit-btn" onclick="checkAnswer()">Insert</button>
+</div>
+</div>
+
+</div>
+</div>
+
+<div id="finish" class="finish">
+<div class="finish-text">Well done!</div>
+<img src="https://i.postimg.cc/2ywHncPD/2.png">
+</div>
+
+<script>
+
+/* ✅ ДОБАВЛЕН under */
+const ALL_OPTIONS = ["in front of","behind","between","in","on","next to","under"]
+
+const groups=[
+[{word:"between",row:1,col:0,dir:"across",q:"The little dragon is hiding ___ two big rocks.",img:"https://i.postimg.cc/CLjGQRcr/task-01kn2mqrhve0ab5kmyfvc85mrp-1774984114-img-1.webp"}],
+[{word:"under",row:0,col:6,dir:"down",q:"The sleepy cat is resting ___ the wooden table.",img:"https://i.postimg.cc/XqKrQCnq/task-01kn2pfq19eg9bjy48jvtx46gv-1774985944-img-1.webp"}],
+[{word:"behind",row:3,col:4,dir:"across",q:"The colorful egg is hidden ___ the tall flowers.",img:"https://i.postimg.cc/4yGd7xpH/task-01kn2n59yqf5s8w1hz4pspg08z-1774984554-img-1.webp"}],
+[{word:"nextto",row:3,col:8,dir:"down",q:"The Viking boy is standing ___ his dragon friend.",img:"https://i.postimg.cc/wvCNWzLp/task-01kn2n1ve9fzwvgf0epmbddf48-1774984457-img-1.webp"}],
+
+[
+{word:"infrontof",row:7,col:0,dir:"across",q:"The dragon is sitting ___ the wooden house.",img:"https://i.postimg.cc/FsgSx2K8/task-01kn2n7n48emmbbgtv46jry47h-1774984663-img-0.webp"},
+{word:"in",row:7,col:0,dir:"down",q:"The basket with treats is ___ the small boat.",img:"https://i.postimg.cc/6QTGtqhJ/task-01kn2nc3p1e6c874z5h5n12pwv-1774984778-img-0.webp"}
+],
+
+[{word:"on",row:7,col:4,dir:"down",q:"The cute chick is sitting ___ the dragon's nose.",img:"https://i.postimg.cc/k4b6RHzr/task-01kn2nkwr2eb1sb7ehzsqmpp4h-1774985042-img-1.webp"}]
+];
+
+const grid=document.getElementById("grid")
+const modal=document.getElementById("modal")
+const finish=document.getElementById("finish")
+
+const cells={}
+let currentGroup=null
+let currentIndex=0
+let solvedGroups=0
+
+groups.forEach((group,index)=>{
+group.forEach((word,i)=>{
+word.word.split("").forEach((letter,j)=>{
+
+const r=word.row+(word.dir==="down"?j:0)
+const c=word.col+(word.dir==="across"?j:0)
+const key=`${r}-${c}`
+
+if(!cells[key]){
+const div=document.createElement("div")
+div.className="cell"
+div.style.gridRow=r+1
+div.style.gridColumn=c+1
+grid.appendChild(div)
+cells[key]=div
+}
+
+if(j===0 && i===0){
+cells[key].classList.add("active")
+cells[key].innerHTML+=`<span class="cell-number">${index+1}</span>`
+cells[key].onclick=()=>openGroup(group)
+}
+
+})
+})
+})
+
+function openGroup(group){
+currentGroup=group
+currentIndex=0
+openWord()
+}
+
+function openWord(){
+const word=currentGroup[currentIndex]
+question.innerText=word.q
+modalImage.src=word.img
+answerInput.value=""
+options.innerHTML=""
+
+ALL_OPTIONS.forEach(o=>{
+const div=document.createElement("div")
+div.className="option"
+div.innerText=o
+
+div.onclick=()=>{
+document.querySelectorAll('.option').forEach(el=>el.classList.remove('selected'))
+div.classList.add('selected')
+answerInput.value=o
+}
+
+options.appendChild(div)
+})
+
+modal.classList.add("active")
+}
+
+function checkAnswer(){
+const word=currentGroup[currentIndex]
+const value=answerInput.value.toLowerCase().replace(/ /g,'')
+
+const correct = value===word.word
+
+word.word.split("").forEach((l,i)=>{
+const r=word.row+(word.dir==="down"?i:0)
+const c=word.col+(word.dir==="across"?i:0)
+const cell=cells[`${r}-${c}`]
+
+if(correct){
+cell.classList.add("flash")
+setTimeout(()=>cell.classList.remove("flash"),400)
+
+setTimeout(()=>{
+cell.innerText=l
+cell.classList.add("correct")
+},150)
+
+}else{
+cell.classList.add("wrong")
+setTimeout(()=>cell.classList.remove("wrong"),500)
+}
+})
+
+if(correct){
+currentIndex++
+
+if(currentIndex < currentGroup.length){
+setTimeout(openWord,500)
+}else{
+modal.classList.remove("active")
+
+solvedGroups++
+
+if(solvedGroups === groups.length){
+setTimeout(()=>{
+finish.classList.add("show")
+},500)
+}
+}
+}
+}
+
+</script>
+
+</body>
+</html>
